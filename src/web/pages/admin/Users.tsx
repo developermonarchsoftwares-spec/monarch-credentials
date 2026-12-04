@@ -42,7 +42,7 @@ const CreateUser = ({ onDone }: { onDone: () => void }) => {
       {err && <Alert>{err}</Alert>}
       <Field label="Name" htmlFor="un"><Input id="un" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} required /></Field>
       <Field label="Email" htmlFor="ue"><Input id="ue" type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} required /></Field>
-      <Field label="Temporary password" htmlFor="up" hint="At least 12 characters."><Input id="up" type="password" autoComplete="new-password" value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} required minLength={12} /></Field>
+      <Field label="Temporary password" htmlFor="up" hint="At least 8 characters."><Input id="up" type="password" autoComplete="new-password" value={v.password} onChange={(e) => setV({ ...v, password: e.target.value })} required minLength={8} /></Field>
       <Field label="Role" htmlFor="ur"><Select id="ur" value={v.role} onChange={(e) => setV({ ...v, role: e.target.value as RoleKey })}>{roles.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
       <div className="flex justify-end"><Button type="submit">Create user</Button></div>
     </form>
@@ -58,7 +58,7 @@ const ManageUser = ({ user, onDone }: { user: U; onDone: (msg: string) => void }
     <div className="space-y-4">
       {err && <Alert>{err}</Alert>}
       <div className="flex items-end gap-2"><div className="flex-1"><Field label="Role" htmlFor="mr"><Select id="mr" value={role} onChange={(e) => setRole(e.target.value as RoleKey)}>{roles.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field></div><Button onClick={() => save({ role }, "Role updated. The user must sign in again.")}>Update</Button></div>
-      <div className="flex items-end gap-2"><div className="flex-1"><Field label="Reset password" htmlFor="mp" hint="Signs the user out everywhere."><Input id="mp" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field></div><Button variant="outline" disabled={password.length < 12} onClick={() => save({ password }, "Password reset.")}>Reset</Button></div>
+      <div className="flex items-end gap-2"><div className="flex-1"><Field label="Reset password" htmlFor="mp" hint="Signs the user out everywhere."><Input id="mp" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field></div><Button variant="outline" disabled={password.length < 8} onClick={() => save({ password }, "Password reset.")}>Reset</Button></div>
       <Button variant={user.isActive ? "danger" : "primary"} onClick={() => save({ isActive: !user.isActive }, user.isActive ? "User disabled." : "User enabled.")}>{user.isActive ? "Disable account" : "Enable account"}</Button>
     </div>
   );

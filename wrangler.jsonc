@@ -16,12 +16,16 @@
       "database_name": "monarch-credentials",
       // Replace with the id printed by `wrangler d1 create monarch-credentials`.
       // Local dev works with any placeholder value.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "ba234304-b079-4143-a526-4e9b7d1c5ce2",
       "migrations_dir": "migrations"
     }
   ],
+  // Served on workers.dev until verify.monarchplacements.in is set up
+  // (see docs/DEPLOYMENT.md section 7). Change PUBLIC_BASE_URL then.
+  "workers_dev": true,
+  "preview_urls": false,
   "vars": {
-    "PUBLIC_BASE_URL": "https://verify.monarchplacements.in"
+    "PUBLIC_BASE_URL": "https://monarch-credentials.developer-monarchsoftwares.workers.dev"
   },
   "observability": { "enabled": true }
 }

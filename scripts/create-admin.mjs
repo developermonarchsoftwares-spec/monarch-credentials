@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Creates (or resets) a Super Admin. Cross-platform (Windows, macOS, Linux).
 //
-//   node scripts/create-admin.mjs --local  --email you@example.com --name "Your Name" --password "12+ chars"
+//   node scripts/create-admin.mjs --local  --email you@example.com --name "Your Name" --password "8+ chars"
 //   node scripts/create-admin.mjs --remote --email ... --name ... --password ...
 //
 // Environment variables ADMIN_EMAIL / ADMIN_NAME / ADMIN_PASSWORD also work, and missing values are prompted for.
@@ -29,11 +29,11 @@ const ask = async (question, fallback) => {
 
 const email = (await ask("Admin email: ", arg("email") ?? process.env.ADMIN_EMAIL)).toLowerCase();
 const name = await ask("Admin name: ", arg("name") ?? process.env.ADMIN_NAME);
-const password = await ask("Password (12+ characters, shown as you type): ", arg("password") ?? process.env.ADMIN_PASSWORD);
+const password = await ask("Password (8+ characters, shown as you type): ", arg("password") ?? process.env.ADMIN_PASSWORD);
 
 if (!/^[^@\s'"]+@[^@\s'"]+\.[^@\s'"]+$/.test(email)) fail("That email address is not valid.");
 if (!name || /['"\\;]/.test(name)) fail("Name is required and cannot contain quotes, backslashes or semicolons.");
-if (password.length < 12) fail("Password must be at least 12 characters.");
+if (password.length < 8) fail("Password must be at least 8 characters.");
 
 function fail(message) {
   console.error(`\nError: ${message}`);

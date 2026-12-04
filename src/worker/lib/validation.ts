@@ -23,7 +23,7 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(256),
 });
 
-export const passwordSchema = z.string().min(12, "Use at least 12 characters").max(256);
+export const passwordSchema = z.string().min(8, "Use at least 8 characters").max(256);
 
 export const studentSchema = z.object({
   fullName: personName,
