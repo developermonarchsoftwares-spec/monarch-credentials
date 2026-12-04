@@ -5,8 +5,12 @@ import { sha256Hex } from "./crypto";
 export const nowIso = () => new Date().toISOString();
 export const todayIso = () => new Date().toISOString().slice(0, 10);
 
+/** Vercel sets these headers itself and overwrites any client-supplied value, so they are safe to trust there. */
 export const clientIp = (c: Context<AppEnv>): string =>
-  c.req.header("cf-connecting-ip") ?? c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  c.req.header("x-vercel-forwarded-for")?.split(",")[0]?.trim() ??
+  c.req.header("x-real-ip")?.trim() ??
+  c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ??
+  "unknown";
 
 export const hashIp = async (c: Context<AppEnv>): Promise<string> => {
   const salt = c.env.IP_HASH_SALT;
@@ -14,7 +18,7 @@ export const hashIp = async (c: Context<AppEnv>): Promise<string> => {
   return (await sha256Hex(`${salt}:${clientIp(c)}`)).slice(0, 32);
 };
 
-/** Fixed-window rate limiter backed by D1. Returns true if the request is allowed. */
+/** Fixed-window rate limiter backed by the database. Returns true if the request is allowed. */
 export const rateLimit = async (
   db: D1Database,
   bucket: string,

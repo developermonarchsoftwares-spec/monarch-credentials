@@ -1,5 +1,5 @@
 // Password hashing, tokens and hashing helpers built on WebCrypto (available in Workers and Node).
-const PBKDF2_ITERATIONS = 100_000; // Cloudflare Workers caps PBKDF2 at 100,000 iterations.
+const PBKDF2_ITERATIONS = 100_000; // Kept at 100,000 so existing stored hashes stay valid; raising it needs a rehash-on-login step.
 const encoder = new TextEncoder();
 
 export const toB64 = (bytes: Uint8Array): string => {

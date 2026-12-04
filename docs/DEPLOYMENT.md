@@ -1,64 +1,62 @@
-# Deployment
+# Deployment (Vercel + Turso)
 
-Everything below uses Cloudflare's free plan. **Limits and DNS behaviour in this document were not re-verified against live Cloudflare documentation** (the build environment could not reach developers.cloudflare.com). Check the pages linked in `COSTS.md` before go-live.
+The app is a static React build plus one serverless function (`/api/*`, Hono on the Vercel Node.js runtime). Data lives in a **Turso** (libSQL, SQLite-compatible) database. `npm run build` produces everything Vercel needs in `.vercel/output` (Build Output API), so there is no per-platform configuration beyond the environment variables below.
 
-## 1. Prerequisites
-- A Cloudflare account, `npm install`, then `npx wrangler login`.
-- The code in GitHub (this repository).
+> Pricing and limits for Vercel and Turso change; check their pricing pages before launch. Nothing here was verified against a live Vercel account from the build environment.
 
-## 2. Create the database
+## 1. Create the Turso database
+Install the Turso CLI (https://docs.turso.tech/cli/installation) and sign in, then:
 ```bash
-npx wrangler d1 create monarch-credentials
+turso db create monarch-credentials
+turso db show monarch-credentials --url        # -> libsql://monarch-credentials-<org>.turso.io
+turso db tokens create monarch-credentials     # -> the auth token
 ```
-Copy the printed `database_id` into `wrangler.jsonc` (`d1_databases[0].database_id`) and commit.
+Pick a database region close to the region your Vercel functions run in (default `iad1`; change under Project Settings → Functions).
 
-## 3. Apply migrations and create the first admin
+## 2. Apply migrations and create the first admin
+From your machine, pointed at the production database (values only live in this shell session):
+```powershell
+$env:TURSO_DATABASE_URL = "libsql://monarch-credentials-<org>.turso.io"
+$env:TURSO_AUTH_TOKEN   = "<token>"
+npm run db:migrate
+npm run admin:create        # prompts for email, name and password
+```
 ```bash
-npm run db:migrate:remote
-npm run admin:create -- --remote   # prompts for email, name and password
+# macOS / Linux
+export TURSO_DATABASE_URL=... TURSO_AUTH_TOKEN=...
+npm run db:migrate && npm run admin:create
 ```
-The password is hashed locally; only the hash reaches D1. Clear it from your shell history afterwards.
+The password is hashed locally; only the hash reaches the database. `db:migrate` is safe to re-run; it applies only new files from `migrations/`.
 
-## 4. Secrets and variables
-| Name | Type | Purpose |
+## 3. Environment variables (Vercel → Project → Settings → Environment Variables)
+| Name | Required | Purpose |
 |---|---|---|
-| `IP_HASH_SALT` | **secret** | Salt for hashing IPs (rate limits, verification events). `openssl rand -hex 32 \| npx wrangler secret put IP_HASH_SALT` |
-| `PUBLIC_BASE_URL` | var (`wrangler.jsonc`) | Origin used in QR codes, PDFs and share links. Default `https://verify.monarchplacements.in`. |
-| `DB` | D1 binding | Configured in `wrangler.jsonc`. |
-| `ASSETS` | assets binding | Configured in `wrangler.jsonc`. |
+| `TURSO_DATABASE_URL` | yes | `libsql://…` URL from step 1. |
+| `TURSO_AUTH_TOKEN` | yes | Token from step 1. Mark as **Sensitive**. |
+| `IP_HASH_SALT` | yes | Secret salt for hashing IPs (rate limits, verification events). `openssl rand -hex 32`. Mark as **Sensitive**. |
+| `PUBLIC_BASE_URL` | recommended | Origin used in QR codes, PDFs and share links, e.g. `https://verify.monarchplacements.in`. If unset, the project's production `*.vercel.app` URL is used. **Set it before issuing real certificates**: printed QR codes cannot be changed afterwards. |
 
-Nothing secret is bundled into the frontend. Use `.dev.vars` (gitignored) locally.
+Add them for Production (and Preview if you want preview deployments to work; use a separate Turso database for Preview so test data never mixes with real credentials). Nothing secret is bundled into the frontend.
 
-## 5. Deploy
-Either from your machine:
-```bash
-npm run deploy
-```
-or via GitHub: Cloudflare dashboard → Workers & Pages → Create → Import a repository → this repo. Build command `npm run build`, deploy command `npx wrangler deploy`. Add `IP_HASH_SALT` under Settings → Variables and Secrets. Every push to the production branch then deploys.
+## 4. Deploy
+1. Push the repository to GitHub.
+2. Vercel → Add New → Project → import the repo. `vercel.json` already sets the framework to "Other", install `npm ci` and build `npm run build`. Do not set an Output Directory.
+3. Add the environment variables, then deploy.
 
-Why Workers rather than classic Pages: this app is one Worker serving both static assets and `/api/*`. Cloudflare's current guidance favours Workers with static assets for new full-stack projects; Pages Functions would split the API from the frontend.
+Or with the CLI: `npx vercel` (preview) and `npx vercel --prod`. To build exactly what Vercel builds, run `npx vercel build` locally.
 
-## 6. Smoke test on the `*.workers.dev` URL
-Home loads; `/certificate/MPS-2026-ZZZZZZZZ` shows "Credential not found"; `/admin/login` works; response headers include `Content-Security-Policy`.
+### What the build does
+`tsc --noEmit` → `vite build` (React app to `dist/`) → `scripts/build-vercel.mjs`, which copies `dist/` to `.vercel/output/static`, bundles the API into one self-contained file (`.vercel/output/functions/api.func/index.mjs`) and writes the routing and security-header config (`config.json`). Routes: static files first, then `/api/*` to the function, everything else to the SPA (`index.html`).
 
-## 7. Custom domain `verify.monarchplacements.in`
-**Important constraint:** a Worker custom domain (Workers → your Worker → Settings → Domains & Routes → Add → Custom Domain) requires the hostname's zone to be active on Cloudflare DNS. Your DNS is currently at GoDaddy, so there are three options. Do not guess DNS targets; use exactly what Cloudflare shows.
+## 5. Smoke test on the `*.vercel.app` URL
+Home loads; `/certificate/MPS-2026-ZZZZZZZZ` shows "Credential not found"; `/admin/login` works; response headers include `Content-Security-Policy`; issue, publish and download a test certificate, then check the QR code's URL.
 
-1. **Keep GoDaddy DNS and wait.** Use the `workers.dev` URL until you decide. Nothing on `monarchplacements.in` changes.
-2. **Move the DNS zone `monarchplacements.in` to Cloudflare (free plan).** This is the supported free route. It does require changing nameservers at GoDaddy, so it touches the main domain's DNS. Before switching: Cloudflare imports existing records; compare them line-by-line (A, CNAME, MX, TXT/SPF/DKIM) with GoDaddy's zone file so website and email keep working. Then add the custom domain to the Worker.
-3. **Cloudflare for SaaS / partial (CNAME) setup** lets you keep nameservers at GoDaddy and point only the subdomain, but those features have plan requirements that must be checked in the dashboard; they may not be free.
+## 6. Custom domain `verify.monarchplacements.in`
+Vercel → Project → Settings → Domains → Add `verify.monarchplacements.in`. Vercel shows the DNS record to create (for a subdomain, normally a CNAME). Add exactly that record at your DNS provider (GoDaddy); nameservers do not need to move. TLS certificates are issued automatically. Then set `PUBLIC_BASE_URL=https://verify.monarchplacements.in` and redeploy.
 
-You asked not to change nameservers unless necessary. For a free Cloudflare-hosted subdomain it likely is necessary (option 2). The alternative is hosting only on `workers.dev`, which does not meet the requested URL.
-
-### If you choose option 2
-1. Cloudflare → Add a site → `monarchplacements.in` → Free plan. Review the imported records and fix gaps.
-2. Cloudflare shows two nameservers. At GoDaddy: Domain → DNS → Nameservers → Change → "I'll use my own nameservers" → enter exactly those two.
-3. Wait until Cloudflare marks the zone **Active** (minutes to 24 hours). Verify the main website and email still work.
-4. Worker → Domains & Routes → Add Custom Domain → `verify.monarchplacements.in`. Cloudflare creates the DNS record and issues the TLS certificate automatically.
-5. SSL/TLS → set mode to **Full (strict)**; enable "Always Use HTTPS". Universal SSL certificates are issued by Cloudflare at no cost; allow a few minutes.
-6. Confirm `PUBLIC_BASE_URL` matches, redeploy, then issue a test credential and scan its QR code.
-
-## 8. Operations
-- Backups: `npx wrangler d1 export monarch-credentials --remote --output backup.sql` on a schedule you control. D1 also offers Time Travel point-in-time restore (check retention for your plan).
-- Rotating `IP_HASH_SALT` only resets the rate-limit and verification-event grouping.
-- Users: create and disable in **Admin → Users**. Disabling signs the user out immediately.
+## 7. Operations
+- **Backups:** `turso db shell monarch-credentials .dump > backup.sql` on a schedule you control; Turso also offers point-in-time restore on paid plans (check your plan).
+- **Rotating `IP_HASH_SALT`** only resets the rate-limit and verification-event grouping.
+- **Users:** create and disable in **Admin → Users**. Disabling signs the user out immediately.
+- **Logs:** Vercel → Project → Logs. Errors are generic to clients and detailed in the logs.
+- **Local development:** see the README (`npm run setup`, `npm run dev`). The local database is the file `local.db`; it never touches production.

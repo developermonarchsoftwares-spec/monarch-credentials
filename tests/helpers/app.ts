@@ -7,7 +7,7 @@ export const PASSWORD = "correct-horse-battery-1";
 
 export const createHarness = async () => {
   const { db, sqlite } = createTestDb();
-  const env: Env = { DB: db, ASSETS: { fetch: async () => new Response("asset") } as unknown as Fetcher, PUBLIC_BASE_URL: "https://verify.monarchplacements.in", IP_HASH_SALT: "test-salt" };
+  const env: Env = { DB: db, PUBLIC_BASE_URL: "https://verify.monarchplacements.in", IP_HASH_SALT: "test-salt" };
   const hash = await hashPassword(PASSWORD);
 
   const addUser = (email: string, role: string) => {
@@ -21,7 +21,7 @@ export const createHarness = async () => {
 
   let ipCounter = 0;
   const call = (path: string, init: RequestInit & { ip?: string; headers?: Record<string, string> } = {}) =>
-    app.fetch(new Request(`https://verify.monarchplacements.in${path}`, { ...init, headers: { "cf-connecting-ip": init.ip ?? `10.0.0.${++ipCounter % 250}`, ...init.headers } }), env);
+    app.fetch(new Request(`https://verify.monarchplacements.in${path}`, { ...init, headers: { "x-forwarded-for": init.ip ?? `10.0.0.${++ipCounter % 250}`, ...init.headers } }), env);
 
   type Session = { cookie: string; csrf: string };
   const login = async (email: string, password = PASSWORD, ip?: string): Promise<Session> => {

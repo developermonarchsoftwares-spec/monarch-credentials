@@ -18,30 +18,29 @@ if (!existsSync("node_modules")) {
 
 const step = (title) => console.log(`\n▶ ${title}`);
 const run = (args) => {
-  const r = spawnSync("npx", args, { stdio: "inherit", shell: true });
+  const r = spawnSync(process.execPath, args, { stdio: "inherit" });
   if (r.status !== 0) {
-    console.error(`\nStep failed: npx ${args.join(" ")}`);
+    console.error(`\nStep failed: node ${args.join(" ")}`);
     process.exit(r.status ?? 1);
   }
 };
 
-step("Local secrets (.dev.vars)");
-if (existsSync(".dev.vars")) console.log("  .dev.vars already exists, leaving it alone.");
+step("Local settings (.env)");
+if (existsSync(".env")) console.log("  .env already exists, leaving it alone.");
 else {
-  writeFileSync(".dev.vars", `IP_HASH_SALT=${randomBytes(24).toString("hex")}\n`);
-  console.log("  Created .dev.vars with a random IP_HASH_SALT.");
+  writeFileSync(".env", `TURSO_DATABASE_URL=file:local.db\nIP_HASH_SALT=${randomBytes(24).toString("hex")}\n`);
+  console.log("  Created .env with a local database (local.db) and a random IP_HASH_SALT.");
 }
 
-step("Database migrations (local D1)");
-run(["wrangler", "d1", "migrations", "apply", "monarch-credentials", "--local"]);
+step("Database migrations");
+run(["scripts/migrate.mjs"]);
 
 step("Super Admin account");
-const adminArgs = ["scripts/create-admin.mjs", "--local"];
+const adminArgs = ["scripts/create-admin.mjs"];
 if (process.argv.includes("--defaults")) {
-  adminArgs.push("--email", "admin@example.com", "--name", '"Local Admin"', "--password", "local-dev-password-123");
+  adminArgs.push("--email", "admin@example.com", "--name", "Local Admin", "--password", "local-dev-password-123");
 }
-const admin = spawnSync("node", adminArgs, { stdio: "inherit", shell: true });
-if (admin.status !== 0) process.exit(admin.status ?? 1);
+run(adminArgs);
 
 console.log("\n✔ Setup complete. Start the app with:  npm run dev   then open http://localhost:5173");
 if (process.argv.includes("--defaults")) console.log("  Sign in at /admin/login with admin@example.com / local-dev-password-123");

@@ -2,9 +2,9 @@ import type { SessionUser } from "../shared/types";
 
 export type Env = {
   DB: D1Database;
-  ASSETS: Fetcher;
+  /** Public origin used in QR codes, PDFs and share links, e.g. https://verify.monarchplacements.in */
   PUBLIC_BASE_URL: string;
-  /** Secret salt for hashing IP addresses. Set with `wrangler secret put IP_HASH_SALT`. */
+  /** Secret salt for hashing IP addresses (rate limits, verification events). */
   IP_HASH_SALT: string;
 };
 
