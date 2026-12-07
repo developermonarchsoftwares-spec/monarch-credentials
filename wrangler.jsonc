@@ -1,0 +1,29 @@
+// Cloudflare Workers deployment (`npm run deploy:cloudflare`). The Vercel deployment does not use this file.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "monarch-credentials",
+  "main": "src/worker/cloudflare.ts",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "monarch-credentials",
+      "database_id": "ba234304-b079-4143-a526-4e9b7d1c5ce2",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Served on workers.dev until verify.monarchplacements.in is set up. Change PUBLIC_BASE_URL then.
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "PUBLIC_BASE_URL": "https://monarch-credentials.developer-monarchsoftwares.workers.dev"
+  },
+  // IP_HASH_SALT is a secret: `npx wrangler secret put IP_HASH_SALT`.
+  "observability": { "enabled": true }
+}
