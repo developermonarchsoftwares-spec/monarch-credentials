@@ -12,7 +12,10 @@
     "db:migrate": "node scripts/migrate.mjs",
     "admin:create": "node scripts/create-admin.mjs",
     "setup": "node scripts/setup.mjs",
-    "setup:defaults": "node scripts/setup.mjs --defaults"
+    "setup:defaults": "node scripts/setup.mjs --defaults",
+    "deploy:cloudflare": "tsc --noEmit && vite build && node scripts/build-cloudflare.mjs && wrangler deploy",
+    "db:migrate:cloudflare": "wrangler d1 migrations apply monarch-credentials --remote",
+    "admin:create:cloudflare": "node scripts/create-admin.mjs --cloudflare"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
@@ -42,7 +45,8 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "wrangler": "^4.171.1"
   },
   "engines": {
     "node": ">=20"
