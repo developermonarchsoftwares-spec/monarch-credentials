@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Loader2, Plus, UserRound } from "lucide-react";
 import { api, ApiError, qs } from "@/lib/api";
 import { useDebounced, useFetch } from "@/lib/hooks";
+import { useAuth } from "@/lib/auth";
 import { Alert, Card, Modal } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
@@ -13,7 +14,21 @@ type Type = { id: number; code: string; name: string; template: string; issuerId
 type Student = { id: number; fullName: string; email: string | null };
 
 export const CertificateNew = () => {
+  const { user } = useAuth();
+  if (user && !user.canWrite) {
+    return (
+      <>
+        <PageHeader title="Issue certificate" />
+        <Alert tone="warn">Your role is read-only, so you can't issue certificates. Ask a Super Admin for access.</Alert>
+      </>
+    );
+  }
+  return <CertificateNewForm />;
+};
+
+const CertificateNewForm = () => {
   const nav = useNavigate();
+  const [sp] = useSearchParams();
   const types = useFetch<{ types: Type[] }>("/api/admin/certificates/types").data?.types.filter((t) => t.writable) ?? [];
   const issuers = [...new Map(types.map((t) => [t.issuerId, t.issuerName])).entries()];
   const [issuerId, setIssuerId] = useState<number | "">("");
@@ -26,6 +41,15 @@ export const CertificateNew = () => {
   const [completionDate, setEnd] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Opened from a student's page (?student=<id>): start with that student selected.
+  const studentParam = Number(sp.get("student"));
+  useEffect(() => {
+    if (!Number.isInteger(studentParam) || studentParam <= 0) return;
+    api<{ student: Student }>(`/api/admin/students/${studentParam}`)
+      .then((r) => setStudent((current) => current ?? r.student))
+      .catch(() => { /* unknown or inaccessible student: leave the picker empty */ });
+  }, [studentParam]);
 
   useEffect(() => { if (issuers.length === 1 && issuerId === "") setIssuerId(issuers[0]![0]); }, [issuers.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const issuerTypes = types.filter((t) => t.issuerId === issuerId);
