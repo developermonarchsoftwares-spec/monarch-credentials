@@ -7,12 +7,14 @@ import { formatDateTime } from "@/lib/utils";
 import { Alert, Badge, Card, Modal } from "@/components/ui/misc";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/form";
-import { PageHeader } from "./Layout";
+import { PageHeader, SuperAdminOnly } from "./Layout";
 
 type U = { id: number; email: string; name: string; isActive: boolean; role: RoleKey | null; lastLoginAt: string | null };
 const roles = Object.entries(ROLE_LABELS) as [RoleKey, string][];
 
-export const Users = () => {
+export const Users = () => <SuperAdminOnly title="Users"><UsersPage /></SuperAdminOnly>;
+
+const UsersPage = () => {
   const { data, error, reload } = useFetch<{ users: U[] }>("/api/admin/users");
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState<U | null>(null);

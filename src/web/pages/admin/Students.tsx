@@ -60,7 +60,7 @@ export const StudentDetail = () => {
       {err && <div className="mb-4"><Alert>{err}</Alert></div>}
       <Card className="mb-4 p-5"><dl className="grid gap-4 text-sm sm:grid-cols-3">{([["Email", s.email], ["Phone", s.phone], ["Notes", s.notes]] as const).map(([k, v]) => <div key={k}><dt className="text-muted">{k}</dt><dd className="font-medium text-navy">{v || "—"}</dd></div>)}</dl></Card>
       <Card>
-        <div className="flex items-center justify-between border-b border-line p-4"><h2 className="font-semibold">Certificate history</h2>{user?.canWrite && <Button asChild size="sm"><Link to="/admin/certificates/new">Issue certificate</Link></Button>}</div>
+        <div className="flex items-center justify-between border-b border-line p-4"><h2 className="font-semibold">Certificate history</h2>{user?.canWrite && <Button asChild size="sm"><Link to={`/admin/certificates/new?student=${s.id}`}>Issue certificate</Link></Button>}</div>
         <ul className="divide-y divide-line">
           {data.certificates.map((c) => <li key={c.certificateId}><Link to={`/admin/certificates/${c.certificateId}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface/50"><div><p className="text-sm font-medium text-navy">{c.title}</p><p className="text-xs text-muted">{c.issuerName} · {c.programme} · <span className="tabular">{c.certificateId}</span></p></div><StatusBadge status={c.status} /></Link></li>)}
           {data.certificates.length === 0 && <li className="px-4 py-10 text-center text-sm text-muted">No certificates issued to this student yet.</li>}

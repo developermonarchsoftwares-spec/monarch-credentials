@@ -68,8 +68,15 @@ export const revokeSchema = z.object({ reason: z.string().transform(collapse).pi
 export const issuerUpdateSchema = z.object({
   tagline: z.string().trim().max(120),
   description: z.string().trim().max(800),
-  website: z.string().trim().url().startsWith("https://").max(200).nullable().or(z.literal("").transform(() => null)),
-  contactEmail: z.string().trim().email().max(254).nullable().or(z.literal("").transform(() => null)),
+  website: z
+    .string()
+    .trim()
+    .url("Website must be a full address, e.g. https://example.com")
+    .startsWith("https://", "Website must start with https://")
+    .max(200)
+    .nullable()
+    .or(z.literal("").transform(() => null)),
+  contactEmail: z.string().trim().email("Contact email is not a valid email address").max(254).nullable().or(z.literal("").transform(() => null)),
   contactPhone: z.string().trim().max(30).nullable().or(z.literal("").transform(() => null)),
   address: z.string().trim().max(300).nullable().or(z.literal("").transform(() => null)),
   signatoryName: z.string().transform(collapse).pipe(z.string().max(80)).nullable().or(z.literal("").transform(() => null)),
@@ -99,3 +106,36 @@ export const listQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   pageSize: z.coerce.number().int().min(5).max(100).default(20),
 });
+
+const FIELD_LABELS: Record<string, string> = {
+  fullName: "Name",
+  typeId: "Certificate type",
+  studentId: "Student",
+  startDate: "Start date",
+  completionDate: "Completion date",
+  issueDate: "Issue date",
+  contactEmail: "Contact email",
+  contactPhone: "Contact phone",
+  signatoryName: "Signatory name",
+  signatoryDesignation: "Signatory designation",
+};
+
+/** "contactPhone" -> "Contact phone" */
+const humanize = (key: string) => {
+  const words = key.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/**
+ * One readable message for a failed parse. Messages written in the schemas are returned as they are;
+ * Zod's generic defaults ("Invalid email address", "Too big: ...") get the field name in front,
+ * so the admin knows which field to fix.
+ */
+export const validationMessage = (error: z.ZodError): string => {
+  const issue = error.issues[0];
+  if (!issue) return "Invalid input";
+  const key = [...issue.path].reverse().find((p): p is string => typeof p === "string");
+  const generic = /^(Invalid|Too (big|small))\b/.test(issue.message);
+  if (!key || !generic) return issue.message;
+  return `${FIELD_LABELS[key] ?? humanize(key)}: ${issue.message}`;
+};

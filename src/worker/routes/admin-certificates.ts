@@ -5,7 +5,7 @@ import { audit, auditIfChanged, isUniqueViolation, nowIso, todayIso } from "../l
 import { generateCertificateId, normaliseCertificateId } from "../lib/ids";
 import { canReadIssuer, canWriteIssuer, issuerScope } from "../lib/rbac";
 import { requireWriter } from "../lib/session";
-import { certificateCreateSchema, certificateUpdateSchema, publishSchema, revokeSchema } from "../lib/validation";
+import { certificateCreateSchema, certificateUpdateSchema, publishSchema, revokeSchema, validationMessage } from "../lib/validation";
 import { generateCertificatePdf } from "../lib/pdf";
 
 export const certificateRoutes = new Hono<AppEnv>();
@@ -103,7 +103,7 @@ certificateRoutes.get("/:id", async (c) => {
 
 certificateRoutes.post("/", requireWriter, async (c) => {
   const parsed = certificateCreateSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid input", issues: parsed.error.issues }, 400);
+  if (!parsed.success) return c.json({ error: validationMessage(parsed.error), issues: parsed.error.issues }, 400);
   const d = parsed.data;
   const user = c.get("user");
   const type = await c.env.DB.prepare("SELECT id, issuer_id, code, name FROM certificate_types WHERE id = ? AND is_active = 1")
@@ -139,7 +139,7 @@ certificateRoutes.put("/:id", requireWriter, async (c) => {
   if (!canWriteIssuer(c.get("user"), row.issuer_id)) return c.json({ error: "You cannot modify this issuer's credentials" }, 403);
   if (row.status !== "draft") return c.json({ error: "Only draft certificates can be edited. Published credentials are immutable." }, 409);
   const parsed = certificateUpdateSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid input", issues: parsed.error.issues }, 400);
+  if (!parsed.success) return c.json({ error: validationMessage(parsed.error), issues: parsed.error.issues }, 400);
   const d = parsed.data;
   const user = c.get("user");
   await c.env.DB.batch([
@@ -180,7 +180,7 @@ certificateRoutes.post("/:id/revoke", requireWriter, async (c) => {
   if (!canWriteIssuer(user, row.issuer_id)) return c.json({ error: "You cannot revoke this issuer's credentials" }, 403);
   if (row.status !== "valid") return c.json({ error: "Only valid certificates can be revoked" }, 409);
   const parsed = revokeSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "A reason is required" }, 400);
+  if (!parsed.success) return c.json({ error: validationMessage(parsed.error) }, 400);
   const now = nowIso();
   const [res] = await c.env.DB.batch([
     c.env.DB.prepare("UPDATE certificates SET status='revoked', revoked_at=?, revoked_reason=?, revoked_by=?, updated_at=? WHERE id=? AND status='valid'")
