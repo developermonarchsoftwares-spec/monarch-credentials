@@ -60,3 +60,26 @@ Vercel → Project → Settings → Domains → Add `verify.monarchplacements.in
 - **Users:** create and disable in **Admin → Users**. Disabling signs the user out immediately.
 - **Logs:** Vercel → Project → Logs. Errors are generic to clients and detailed in the logs.
 - **Local development:** see the README (`npm run setup`, `npm run dev`). The local database is the file `local.db`; it never touches production.
+
+## Cloudflare Workers (alternative to Vercel)
+
+The same app also runs as one Cloudflare Worker with a D1 database; Vercel is unaffected. Live at
+`https://monarch-credentials.developer-monarchsoftwares.workers.dev`.
+
+| Piece | Where |
+|---|---|
+| Worker entry | `src/worker/cloudflare.ts`: `/api/*` only; static files come from Workers Static Assets (`dist/`). It takes the client IP from `cf-connecting-ip` and drops client-supplied IP headers. |
+| Config | `wrangler.jsonc`: D1 database `monarch-credentials`, `PUBLIC_BASE_URL`. |
+| Security headers for pages | `scripts/build-cloudflare.mjs` writes `dist/_headers` (same values as the Vercel build). |
+| Secret | `IP_HASH_SALT`: `npx wrangler secret put IP_HASH_SALT` |
+
+```powershell
+npx wrangler login                 # once
+npm run db:migrate:cloudflare      # applies new files in migrations/ to D1
+npm run admin:create:cloudflare    # first Super Admin; prompts for email, name, password (only the hash is sent)
+npm run deploy:cloudflare          # typecheck, build, add _headers, wrangler deploy
+```
+
+The D1 database and the Turso database are separate: credentials issued on one do not appear on the other.
+Before issuing real certificates from Cloudflare, set `PUBLIC_BASE_URL` in `wrangler.jsonc` to the final domain
+and redeploy (printed QR codes cannot be changed afterwards). Backups: `npx wrangler d1 export monarch-credentials --remote --output backup.sql`.
