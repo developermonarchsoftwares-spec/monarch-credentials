@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from "react
 import { Award, Building2, GraduationCap, History, LayoutDashboard, LogOut, Menu, Users, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { BrandLink } from "@/components/brand";
-import { Badge } from "@/components/ui/misc";
+import { Alert, Badge } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
 
 export const AdminLayout = () => {
@@ -62,3 +62,17 @@ export const PageHeader = ({ title, description, actions }: { title: string; des
     {actions}
   </div>
 );
+
+/** Shown instead of a Super Admin page when someone else opens its address directly (the API refuses them anyway). */
+export const SuperAdminOnly = ({ title, children }: { title: string; children: React.ReactNode }) => {
+  const { user } = useAuth();
+  if (user && !user.isSuperAdmin) {
+    return (
+      <>
+        <PageHeader title={title} />
+        <Alert tone="warn">Only a Super Admin can open this page.</Alert>
+      </>
+    );
+  }
+  return <>{children}</>;
+};

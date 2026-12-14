@@ -4,7 +4,7 @@ import { hashPassword } from "../lib/crypto";
 import { audit, isUniqueViolation, nowIso } from "../lib/db";
 import { canReadIssuer, canWriteIssuer, issuerScope } from "../lib/rbac";
 import { requireSuperAdmin, requireWriter } from "../lib/session";
-import { issuerUpdateSchema, userCreateSchema, userUpdateSchema } from "../lib/validation";
+import { issuerUpdateSchema, userCreateSchema, userUpdateSchema, validationMessage } from "../lib/validation";
 
 export const miscRoutes = new Hono<AppEnv>();
 
@@ -31,7 +31,7 @@ miscRoutes.put("/issuers/:slug", requireWriter, async (c) => {
   if (!issuer || !canReadIssuer(user, issuer.id)) return c.json({ error: "Issuer not found" }, 404);
   if (!canWriteIssuer(user, issuer.id)) return c.json({ error: "You cannot modify this issuer" }, 403);
   const parsed = issuerUpdateSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid input", issues: parsed.error.issues }, 400);
+  if (!parsed.success) return c.json({ error: validationMessage(parsed.error), issues: parsed.error.issues }, 400);
   const d = parsed.data;
   await c.env.DB.batch([
     c.env.DB.prepare(
@@ -115,7 +115,7 @@ miscRoutes.get("/users", requireSuperAdmin, async (c) => {
 
 miscRoutes.post("/users", requireSuperAdmin, async (c) => {
   const parsed = userCreateSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid input", issues: parsed.error.issues }, 400);
+  if (!parsed.success) return c.json({ error: validationMessage(parsed.error), issues: parsed.error.issues }, 400);
   const d = parsed.data;
   const actor = c.get("user");
   const hash = await hashPassword(d.password);
@@ -136,7 +136,7 @@ miscRoutes.put("/users/:id", requireSuperAdmin, async (c) => {
   const id = Number(c.req.param("id"));
   const actor = c.get("user");
   const parsed = userUpdateSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid input", issues: parsed.error.issues }, 400);
+  if (!parsed.success) return c.json({ error: validationMessage(parsed.error), issues: parsed.error.issues }, 400);
   const d = parsed.data;
   const target = await c.env.DB.prepare(`${userSelect} AND u.id = ?`).bind(id).first<UserRow>();
   if (!target) return c.json({ error: "User not found" }, 404);

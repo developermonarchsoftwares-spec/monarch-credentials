@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import type { HTMLAttributes, ReactNode } from "react";
+import { useEffect, useRef, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva("inline-flex items-center gap-1.5 rounded-sm px-2 py-0.5 text-xs font-semibold", {
@@ -44,7 +44,15 @@ export const Skeleton = ({ className }: { className?: string }) => <div classNam
 
 export const Alert = ({ tone = "bad", children }: { tone?: "bad" | "ok" | "warn" | "blue"; children: ReactNode }) => {
   const t = { bad: "bg-bad-bg text-bad border-bad/20", ok: "bg-ok-bg text-ok border-ok/20", warn: "bg-warn-bg text-warn border-warn/20", blue: "bg-tint text-royal border-royal/20" }[tone];
-  return <div role={tone === "bad" ? "alert" : "status"} className={cn("rounded-md border px-3 py-2 text-sm", t)}>{children}</div>;
+  const ref = useRef<HTMLDivElement>(null);
+  // Results of an action (errors, "Saved.") often render at the top of a long form while the user is at its
+  // submit button: bring them into view. "nearest" does nothing when the message is already visible.
+  // Standing notices (warn/blue) are left where they are.
+  const text = typeof children === "string" ? children : undefined;
+  useEffect(() => {
+    if (tone === "bad" || tone === "ok") ref.current?.scrollIntoView({ block: "nearest" });
+  }, [tone, text]);
+  return <div ref={ref} role={tone === "bad" ? "alert" : "status"} className={cn("scroll-mt-20 rounded-md border px-3 py-2 text-sm", t)}>{children}</div>;
 };
 
 export const Modal = ({ open, onOpenChange, title, description, children }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: string; children: ReactNode }) => (

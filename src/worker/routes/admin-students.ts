@@ -3,7 +3,7 @@ import type { AppEnv } from "../env";
 import { audit, isUniqueViolation, nowIso } from "../lib/db";
 import { issuerScope } from "../lib/rbac";
 import { requireWriter } from "../lib/session";
-import { listQuerySchema, nameKey, studentSchema } from "../lib/validation";
+import { listQuerySchema, nameKey, studentSchema, validationMessage } from "../lib/validation";
 
 export const studentRoutes = new Hono<AppEnv>();
 
@@ -65,7 +65,7 @@ const findDuplicates = (db: D1Database, key: string, email: string | undefined, 
 
 studentRoutes.post("/", requireWriter, async (c) => {
   const parsed = studentSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid input", issues: parsed.error.issues }, 400);
+  if (!parsed.success) return c.json({ error: validationMessage(parsed.error), issues: parsed.error.issues }, 400);
   const d = parsed.data;
   const key = nameKey(d.fullName);
   const dups = await findDuplicates(c.env.DB, key, d.email, 0);
@@ -98,7 +98,7 @@ studentRoutes.post("/", requireWriter, async (c) => {
 studentRoutes.put("/:id", requireWriter, async (c) => {
   const id = Number(c.req.param("id"));
   const parsed = studentSchema.safeParse(await c.req.json().catch(() => null));
-  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Invalid input", issues: parsed.error.issues }, 400);
+  if (!parsed.success) return c.json({ error: validationMessage(parsed.error), issues: parsed.error.issues }, 400);
   const d = parsed.data;
   const key = nameKey(d.fullName);
   const existing = await c.env.DB.prepare("SELECT id FROM students WHERE id = ? AND deleted_at IS NULL").bind(id).first();

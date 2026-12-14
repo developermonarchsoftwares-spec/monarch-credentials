@@ -2,9 +2,11 @@ import { useState } from "react";
 import { useFetch } from "@/lib/hooks";
 import { formatDateTime } from "@/lib/utils";
 import { Alert, Card, Pagination } from "@/components/ui/misc";
-import { PageHeader } from "./Layout";
+import { PageHeader, SuperAdminOnly } from "./Layout";
 
-export const Audit = () => {
+export const Audit = () => <SuperAdminOnly title="Audit log"><AuditPage /></SuperAdminOnly>;
+
+const AuditPage = () => {
   const [page, setPage] = useState(1);
   const { data, error } = useFetch<{ items: { id: number; by: string | null; action: string; entityType: string | null; entityId: string | null; details: Record<string, unknown> | null; at: string }[]; total: number; pageSize: number }>(`/api/admin/audit?page=${page}`);
   return (

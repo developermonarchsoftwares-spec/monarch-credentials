@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateCertificateId, normaliseCertificateId, CERTIFICATE_ID_PATTERN } from "../src/worker/lib/ids";
 import { hashPassword, verifyPassword, timingSafeEqual } from "../src/worker/lib/crypto";
-import { certificateCreateSchema, personName, studentSchema } from "../src/worker/lib/validation";
+import { certificateCreateSchema, issuerUpdateSchema, personName, studentSchema, validationMessage } from "../src/worker/lib/validation";
 import { generateCertificatePdf, pdfSafe, type PdfCertificate } from "../src/worker/lib/pdf";
 import { qrMatrix } from "../src/worker/lib/qr";
 import { buildSessionUser, canWriteIssuer, canReadIssuer } from "../src/worker/lib/rbac";
@@ -106,5 +106,29 @@ describe("pdf + qr", () => {
     const m = qrMatrix(base.verifyUrl);
     expect(m.length).toBeGreaterThan(20);
     expect(m.length).toBe(m[0]!.length);
+  });
+});
+
+describe("validation messages", () => {
+  const issuer = { tagline: "t", description: "d", website: null, contactEmail: null, contactPhone: null, address: null, signatoryName: null, signatoryDesignation: null };
+  const messageFor = (patch: Record<string, unknown>) => {
+    const r = issuerUpdateSchema.safeParse({ ...issuer, ...patch });
+    if (r.success) throw new Error("expected a validation error");
+    return validationMessage(r.error);
+  };
+
+  it("explains a non-https website in plain words", () => {
+    expect(messageFor({ website: "http://example.com" })).toBe("Website must start with https://");
+  });
+
+  it("names the field when Zod falls back to its generic wording", () => {
+    expect(messageFor({ tagline: "x".repeat(121) })).toMatch(/^Tagline: Too big/);
+    expect(messageFor({ contactPhone: "x".repeat(31) })).toMatch(/^Contact phone: Too big/);
+  });
+
+  it("keeps messages written in the schemas unchanged", () => {
+    const r = studentSchema.safeParse({ fullName: "Test 2" });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(validationMessage(r.error)).toBe("Use letters, spaces, apostrophes, hyphens and full stops only");
   });
 });
